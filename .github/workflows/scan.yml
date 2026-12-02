@@ -6,7 +6,8 @@
 # hand.
 #
 # Two jobs, so the identity token never shares a job with the code that parses the repository:
-#   scan    reads the repository with the run's read-only token and has no identity token;
+#   scan    reads the repository with the run's read-only token and has no identity token. With
+#           ai_review on (the default) its encrypted output carries secret values and nearby lines;
 #   report  has the identity token and no access to the repository. It runs whatever scan's
 #           result was, and reports a failure envelope when scan did not succeed.
 name: Jutsu Security scan
@@ -26,6 +27,16 @@ on:
         type: string
         required: false
         default: https://api.jutsu.ai
+      ai_review:
+        description: >-
+          Whether Jutsu AI reviews the findings. On (the default), each secret finding's full value
+          and up to 8 lines of source around it, and how each vulnerable dependency is pulled in,
+          are added to the encrypted report; they go to Jutsu and to Jutsu's AI model provider,
+          and Jutsu deletes them from its live database once judged, within 7 days at the latest.
+          Off sends identifiers only: no secret values and no source.
+        type: boolean
+        required: false
+        default: true
 
 jobs:
   scan:
@@ -41,9 +52,10 @@ jobs:
     steps:
       - name: Scan the commits under review
         id: scan
-        uses: jutsuai/code-security/actions/scan@df9dcb0e2f215d1e4618471823202a482d1045b8
+        uses: jutsuai/code-security/actions/scan@f26e5900d2fa336bc6a52f67a6fb6cf17dedd75b
         with:
           encrypt_to: ${{ inputs.encrypt_to }}
+          ai_review: ${{ inputs.ai_review }}
 
   report:
     needs: scan
@@ -54,7 +66,7 @@ jobs:
       id-token: write
     steps:
       - name: Send the report to Jutsu
-        uses: jutsuai/code-security/actions/report@df9dcb0e2f215d1e4618471823202a482d1045b8
+        uses: jutsuai/code-security/actions/report@f26e5900d2fa336bc6a52f67a6fb6cf17dedd75b
         with:
           api: ${{ inputs.api }}
         env:

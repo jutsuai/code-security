@@ -3,8 +3,10 @@
 # This file is the authority for which rule ids a release ships (implementation plan C11):
 # scripts/github-scan-release.ts reads the ids below, adds the default rule set of the pinned
 # Gitleaks version (tools.json, gitleaks.defaultConfig), and writes them into the release's
-# `ruleIds`. The API refuses a report naming a rule id outside that list, and every id needs a
-# title in packages/github/src/scan/rules.ts (SECRET_RULE_TITLES).
+# `ruleIds`, minus the ids `disabledRules` turns off. The API refuses a report naming a rule id
+# outside that list, and every id needs a title in packages/github/src/scan/rules.ts
+# (SECRET_RULE_TITLES). A rule missing from a release's `ruleIds` is retired: Jutsu dismisses the
+# open findings it raised (AI triage design 2026-12-01 §7).
 #
 # A repository's own .gitleaks.toml, .gitleaksignore and gitleaks:allow comments are inert: the
 # scan passes this file explicitly, an empty ignore file and --ignore-gitleaks-allow.
@@ -13,6 +15,18 @@ title = "Jutsu Security"
 
 [extend]
 useDefault = true
+# Real provider keys only (owner, 2026-12-01; design 2026-12-01 §4.1). These rules match a shape,
+# not a service: on jutsu-siem they raised 3,225 of 3,252 findings (UUIDs, config keys, doc
+# examples, sample tokens), and `sourcegraph-access-token`'s bare 40-hex form matches commit SHAs.
+# Gitleaks 8.30.1 reads `[extend] disabledRules` (config/config.go at that tag).
+disabledRules = ["generic-api-key", "jwt", "curl-auth-header", "curl-auth-user", "sourcegraph-access-token"]
+
+# Sourcegraph's prefixed tokens only: `sourcegraph-access-token` without its bare 40-hex form.
+[[rules]]
+id = "sourcegraph-sgp-token"
+description = "Sourcegraph access token (sgp_)"
+regex = '''\b(sgp_(?:[a-fA-F0-9]{16}|local)_[a-fA-F0-9]{40}|sgp_[a-fA-F0-9]{40})\b'''
+keywords = ["sgp_"]
 
 # Jutsu's own credentials: a prefix and 32 url-safe characters (24 random bytes, base64url),
 # as apps/api mints them. The trailing group keeps a longer token from matching its first 32.

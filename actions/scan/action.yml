@@ -1,13 +1,24 @@
 name: Jutsu Security scan
 description: >-
   Scans the commits under review for secrets (Gitleaks) and vulnerable dependencies (osv-scanner)
-  on this runner. It sends nothing anywhere: its only output is a list of identifiers for the
-  report job, compressed and encrypted to Jutsu's public key, so the run log shows only ciphertext.
-  Source code and secret values never leave the runner.
+  on this runner. It sends nothing anywhere itself: its only output is the findings for the report
+  job, compressed and encrypted to Jutsu's public key, so the run log shows only ciphertext. With
+  ai_review on (the default), each secret finding's full value and up to 8 lines of source around
+  it, and how each vulnerable dependency is pulled in, are part of that output; they go to Jutsu
+  and to Jutsu's AI model provider so Jutsu AI can judge each finding, and Jutsu deletes them from
+  its live database once judged, within 7 days at the latest. With ai_review false (or AI review
+  turned off in Jutsu's settings), source code and secret values never leave the runner.
 inputs:
   encrypt_to:
     description: Jutsu's public key (44 characters of base64). The output is encrypted to it.
     required: true
+  ai_review:
+    description: >-
+      'true' (the default) adds each secret finding's value and the lines around it, and each
+      vulnerable dependency's lockfile usage, to the encrypted output for Jutsu AI to review.
+      'false' sends identifiers only.
+    required: false
+    default: 'true'
   token:
     description: The run's own read-only token, used to fetch the commits under review.
     required: false
